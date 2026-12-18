@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "check": "node scan/check.mjs",
+    "build": "node scan/check.mjs && vite build"
   },
   "dependencies": {
     "react": "^18.3.1",

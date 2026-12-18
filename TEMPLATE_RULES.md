@@ -4,12 +4,26 @@ This repository is a game template for Tokies. A build changes the game and noth
 Reviewers hold the build to every rule below and score it against the quality bar at the end
 of this file. The publisher also reads `src/game` by machine before it shows a game to anyone
 (see "How the source is read"), and a game that fails that reading is never shown.
+`npm run build` runs the same reading first, so a build that succeeds has passed it.
+
+## The kind of game
+
+One kit serves every kind of game, and the job's brief says which kind it is building. The
+brief sets the shape of a run (how long it lasts, how it ends, what happens to a player who
+does nothing), the camera, the bar, and the lines the game is scored on. Where this file
+gives a number or a shape for those, it is the one for an adventure game, which is also what
+the sample is; where the brief gives another, the brief is right.
+
+The brief changes nothing else. What may be changed, what is generated, what a game must
+never do, how the source is read, the rules for items and the rules for updates are the
+same for every kind of game.
 
 ## The bar
 
-A Tokies game is a rich, real-time 3D game that a player would choose to play for five
-minutes and come back to. A single screen, a 2D game, a tech demo or a toy with one
-mechanic does not pass, however clean its code is.
+For an adventure: a rich, real-time 3D game that a player would choose to play for five
+minutes and come back to. A single screen, a tech demo or a toy with one mechanic does not
+pass, however clean its code is. For any other kind, the bar is the one in the brief. Every
+kind is a finished game, not a demo.
 
 ## What you may change
 
@@ -51,7 +65,7 @@ The game supplies the world. Export `gameDefinition` from `src/game/index.ts` as
 `GameDefinition` (see `src/platform/kit/types.ts`, which is the contract):
 
 - `title`, `tagline`, `briefing`, a `theme` of three colours for the kit's screens, and a name for each `action` the game uses (`primary`, `secondary`, `jump`, `dash`, `use`).
-- `options`: choices on the title screen. Declare a difficulty with at least two choices, each of which changes play.
+- `options`: choices on the title screen. When the brief asks for a difficulty, declare one with at least two choices, each of which changes play.
 - `setup(kit)`: build the world once and return a `Game`: a `scene`, a perspective `camera`, and `start(options)`, `update(dt, input)`, `snapshot()`; optionally `idle(dt)`, `render(renderer)` for post-processing, and `resize(w, h)`.
 - `resume()` on the `Game` and `preview(kit, owned)` on the definition exist only for items (see "Items"). A game with no items has neither.
 
@@ -71,12 +85,15 @@ marked `ITEMS`; it is there for an items job to read, and is not part of any bui
 
 ## What the game must do
 
-- Be 3D and real time. The player moves through the world with `input.move` and turns or aims with `input.look`. Use only the `InputState` passed to `update`, so the game works on keyboard and mouse, touch and controller without knowing which is in use.
-- Have a goal. Call `kit.end({ won: true, ... })` when the player reaches it and `kit.end({ won: false, ... })` when they fail, and say how it ended: a `title` in the game's own words, a one-sentence `reason`, and up to six `results` lines (time, things saved, enemies downed). The kit's end screen shows them with the score and the best score, which the kit keeps. A run lasts 3 to 8 minutes for a player who plays well.
-- A player who does nothing must lose within 120 seconds.
+The first three points and the sixth are the shape of a run, which the brief sets. They are
+written here for an adventure.
+
+- Be drawn in 3D by the kit's perspective camera and be real time. In an adventure the player moves through the world with `input.move` and turns or aims with `input.look`; another kind may hold the camera fixed, top-down or side-on. Use only the `InputState` passed to `update`, so the game works on keyboard and mouse, touch and controller without knowing which is in use.
+- End every run through the kit. Call `kit.end({ won: true, ... })` when the player reaches the goal and `kit.end({ won: false, ... })` when they fail, and say how it ended: a `title` in the game's own words, a one-sentence `reason`, and up to six `results` lines (time, things saved, enemies downed). The kit's end screen shows them with the score and the best score, which the kit keeps. An adventure has a goal that can be won and lost, and a run lasts 3 to 8 minutes for a player who plays well. The brief says how a run of another kind ends and how long it is.
+- In an adventure, a player who does nothing must lose within 120 seconds. The brief gives the time for another kind, or says that nothing happens to them.
 - `start(options)` begins a new run from the beginning and can be called again and again without a reload.
 - `snapshot()` returns, every frame: `score` (a whole number), `progress` from 0 to 1 toward the goal (it never goes down during a run), `health` from 0 to 1, and `stats`, a small object of numbers that describe the player right now (for example `{ maxHealth: 3, dashCharges: 2, pulseRange: 9 }`).
-- Have at least three mechanics that interact, at least two kinds of opponent or hazard that behave differently, and pressure that rises through the run.
+- In an adventure, have at least three mechanics that interact, at least two kinds of opponent or hazard that behave differently, and pressure that rises through the run. The brief says what gives another kind its depth.
 - Use `kit.hud` for the objective, meters, counters and short messages, so the player always knows the goal and how they are doing. Anything else can be drawn on `kit.hud.canvas`.
 - Whatever the game draws on `kit.hud.canvas` must have a layout for each of the kit's three: a wide view, an upright phone, and a short view (a phone on its side). The kit's own heads-up display moves between them, and on a touch screen it adds a pause button and the action buttons. `kit.hud.layout()` says where all of it is right now, in numbers (see `HudLayout` in `src/platform/kit/types.ts`): which layout is in use (`shape`), whether the touch controls are showing (`touch`), the rectangle of each piece, the screen's safe-area insets, and `free`, the part of the view the kit leaves alone. Call it every frame you draw, or use `kit.hud.onLayout` to be told when the view turns or the touch controls appear. Nothing the game draws may sit under or over any of the kit's pieces, overlap itself, or run off the view or under the insets. Do not copy sizes out of `src/platform/shell.css`: they change. The sample's `src/game/hudroom.ts` turns the kit's layout into the boxes its overlay is placed by; keep it or replace it, but place the overlay from `kit.hud.layout()`.
 - Make sound throughout play: a continuous bed (ambience or music) and effects tied to what happens.
@@ -134,7 +151,15 @@ The game runs in a sandbox with no network. These are refused outright, however 
 
 Before a game is shown to anyone, the publisher reads every file under `src/game` with the template's
 own compiler and types. It does not run the game to decide; it refuses what it cannot follow. Write
-plain, typed code and none of this gets in the way. What it refuses, beyond the list above:
+plain, typed code and none of this gets in the way.
+
+The same reading is the first step of `npm run build` (`scan/check.mjs`, or `npm run check` to run it
+alone). It prints every finding with its file, its line and the reason, and builds nothing until there
+are none. It reads files and runs nothing of the game, and it makes no network request. The `scan`
+folder is protected like everything outside `src/game`: the publisher runs its own copy and uses
+nothing of a delivery but `src/game`, so a change there changes nothing about what is published.
+
+What it refuses, beyond the list above:
 
 - Naming a global of the page: `window`, `globalThis`, `self`, `document`, `navigator`, `location`, `parent`, `top`, `frames`, `fetch`, and every other one. The exceptions are the language's own (`Math`, `Array`, `Map`, `JSON`, `Object` and so on) and `console`, `performance`, `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`, `queueMicrotask`, `structuredClone`, `ImageData`, `Path2D`, `DOMMatrix`, `DOMPoint`, `TextEncoder`, `TextDecoder`, `crypto`. Not `eval`, `Function`, `Reflect`, `Proxy` or `WebAssembly`.
 - Touching the page's objects other than the ones the kit hands over: the audio graph from `kit.audio`, a 2D context from `kit.canvas2d` or `kit.hud`, WebGL through three. Of a canvas, only `width`, `height` and `getContext`. Not `kit.audio.ctx.destination` (connect to `kit.audio.out`) and not the audio worklet.
@@ -143,9 +168,20 @@ plain, typed code and none of this gets in the way. What it refuses, beyond the 
 - The type `any`. A cast by way of `unknown` (`x as unknown as T`) except to a table of text or numbers. A cast of a value of no known type to a type the game made up. A cast to `never`. A type guard (`x is T`). `declare`. A function that declares the type of its `this`. A value of no known type (what `JSON.parse` or `Object(x)` returns) put straight into a type the game made up. `Object.entries`, `Object.keys`, `Object.values`, `Object.assign`, `for ... in`, `in` and object spread over anything but the game's own typed data.
 - Putting a page object (a canvas, an audio node) where the type says something else: in a variable, a parameter, a return value, a list or a `Map` whose type is not the page object's own. Keep the type the kit gave it.
 - Asking `kit.owns` about an id that `src/game/items.json` does not list.
+- A character outside plain ASCII anywhere but in a comment of a `.ts` file: not in a name, a string, shader text or `items.json`. In a comment, ordinary printable characters of any script are fine; control characters, invisible and direction-changing characters, and the line and paragraph separators are refused there too, and so is any such character in a comment the bundler keeps (`/*! ... */`, `@license`, `@preserve`).
+- The characters `<!--`, anywhere. The bundler can take them for the start of a comment where the compiler reads code.
+- Using a shader uniform's value through `pass.uniforms` or `material.uniforms`. Their values have no type, so anything called or read on one (`pass.uniforms.uRes.value.set(w, h)`) is refused. Do not set uniforms that way at all: keep them in a typed object of the game's own, hand that object to the material or the pass, and set them through it:
 
-A few of three's own types are loose (`texture.image`, `uniform.value`). Give such a value its real
-type at once (`as THREE.Color`, `as number`) instead of reading members off it.
+  ```ts
+  const uniforms = { uRes: { value: new THREE.Vector2() }, uTime: { value: 0 } };
+  const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader });
+  uniforms.uRes.value.set(width, height);
+  uniforms.uTime.value += dt;
+  ```
+
+A few of three's own types are loose (`texture.image`, `uniform.value`). Where the game cannot keep a
+typed variable of its own, give such a value its real type at once (`as THREE.Color`, `as number`)
+instead of reading members off it.
 
 ## Updating a published game
 
@@ -164,8 +200,9 @@ commit. An update is held to everything above, and to this:
 
 ## How quality is scored
 
-A reviewer scores each line 0 (absent), 1 (thin), 2 (solid) or 3 (excellent). A game passes
-with no line below 2 and at least 14 of 18.
+A reviewer scores each line 0 (absent), 1 (thin), 2 (solid) or 3 (excellent). The brief gives the
+lines for the kind of game it asks for and the total that passes; no line may be below 2. These are
+the lines of an adventure, which passes with at least 14 of 18.
 
 - **World.** A 3D place with depth: lit, shadowed, with atmosphere, varied geometry and materials, and things moving in it. Not primitives on a flat plane.
 - **Play.** At least three mechanics that interact, choices that matter, and pressure that rises through a run of 3 to 8 minutes with a goal that can be won as well as lost.
