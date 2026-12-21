@@ -28,6 +28,18 @@ npx tsc --noEmit -p .  # typecheck
 `dist/` is committed, with relative asset URLs (`base: './'`), so it can be served from any folder
 or gateway path. Rebuild it after any change to `src/game` and commit it again.
 
+### Checks run for the review revision (actual results)
+
+- `npm run build`: `source check: src/game is clean (13 files)`, then `dist/assets/index-AaAY8tU2.js`
+  (754 kB, 208 kB gzip) with relative URLs. `npx tsc --noEmit -p .`: no errors.
+- Simulated rounds in Node (the game bundled with esbuild, a mocked kit; `test/scratch/`, not shipped):
+  bracket meter label follows the bracket; 0 frames with crossing captions at 1280x720, 390x844 and
+  844x390, none outside the free area; no patterned input (held directions, circles, zig-zags while
+  mashing honk) reaches Tax Authority; an idle goose is netted at 11.1 to 11.5 s at every frame step
+  from 1/144 to 1/20 s; Low, Medium and High quality and reduced motion run without errors.
+- Not done this time: headless Chromium could not start here (missing system libraries), so the design
+  probe and in-browser play were not rerun. The results below are from the previous round.
+
 ### Checks run for stage 3 (actual results)
 
 - `npm run check`: `src/game is clean (13 files)`. `npx tsc --noEmit -p .`: no errors.

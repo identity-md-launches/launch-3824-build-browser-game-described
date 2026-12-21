@@ -14,8 +14,13 @@ export const HONK = { cooldown: 0.42 };
 export const KEEPER = {
   radius: 0.5,
   wait: 1.1,
-  slow: 3.8,
-  fast: 5.9,
+  /** His running pace as a share of the goose's top speed, at the start and at the end of the round. */
+  slow: 0.7,
+  fast: 0.92,
+  /** He keeps coming while he winds up, at this share of his pace. */
+  windupPace: 0.75,
+  /** The furthest ahead, in seconds, he reckons where the goose will be. */
+  lead: 1.2,
   grip: 2.8,
   wade: 0.5,
   swingAt: 2.1,
@@ -97,8 +102,10 @@ export const COLOR = {
 export const THEME = { accent: '#ffc04a', ink: '#fff6dc', surface: '#12301f' };
 export const DANGER_TEXT = '#ff6a5c';
 
-// Spaced from bot rounds (test runs, not shipped): a careless round ends near
-// Crumb Inspector, a good one near Sandwich Auditor, a great one above 80.
+// Spaced from bot rounds (test runs, not shipped). Input with no aim (a fixed
+// pattern held while mashing honk) is netted and ends between Crumb Inspector
+// and Bread Bailiff; the best of it, one huge circle round the lawn, survives
+// near Chief of Beak Staff. Tax Authority needs aiming at picnics and dodging.
 const RANKS: Array<{ from: number; title: string }> = [
   { from: 0, title: 'Gosling' },
   { from: 6, title: 'Crumb Inspector' },

@@ -20,7 +20,7 @@ const GATES: Array<[number, number]> = [[-13.5, -4], [14.2, -4.6], [-8, -8.6]];
 const STREAK_SECONDS = 1.6;
 const CLOSING_SECONDS = 0.75;
 /** The honk caption grows with the bracket. */
-const HONKS = ['HONK!', 'HONK!!', 'HOOONK!', 'MEGA HONK!', 'HOOOOONK!!!'];
+const HONKS = ['HONK!', 'HONK!!', 'HOOONK!', 'HOOOOONK!!', 'HOOOOOOONK!!!'];
 const LAST_CALL = 5;
 /** A grab streak is called out at every multiple of this. */
 const STREAK_CALL = 5;
@@ -28,6 +28,9 @@ const STREAK_CALL = 5;
 const HEARD_WITHIN = 16;
 /** What a honk that reaches nobody gets back: a caption, so even a miss is a joke. */
 const SHRUGS = ['NOBODY HEARD', 'HONK? HELLO?', 'WASTED HONK', 'TAX-FREE ZONE'];
+
+/** How fast the goose runs at a size: a bigger goose has longer legs. */
+const topSpeed = (size: number): number => GOOSE.speed * (1 + (size / BRACKETS[0].goose - 1) * 0.35);
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : word.endsWith('ch') ? 'es' : 's'}`;
 
@@ -44,7 +47,8 @@ export function createRound(kit: Kit): Game {
   const goose = buildGoose();
   scene.add(goose.group);
   const keeper = buildKeeper(scene);
-  const effects = new Effects(scene, kit.quality === 'low' ? 90 : 220);
+  // Fewer bits fly on Low, read at every burst so a change in Settings counts at once.
+  const effects = new Effects(scene, 220, () => (kit.quality === 'low' ? 0.4 : kit.quality === 'medium' ? 0.75 : 1));
   /** Every action and hit lights up where it happened; softer when the player asked for less motion. */
   const flash = (x: number, y: number, z: number, color: number, power: number): void => effects.flash(x, y, z, color, kit.reducedMotion ? power * 0.4 : power);
   const overlay = new Overlay(kit.hud);
@@ -121,7 +125,9 @@ export function createRound(kit: Kit): Game {
     camera.lookAt(focus.x, 0.9, focus.z);
   };
 
-  const menuReach = (): number => (camera.aspect > 1 ? 5.6 : 10.5);
+  /** The closing shot backs off and rises as the goose grows, so its hat stays in the frame. 1 on the title screen. */
+  const shot = (): number => size / BRACKETS[0].goose;
+  const menuReach = (): number => (camera.aspect > 1 ? 5.6 : 10.5) * shot();
 
   /** The side to take the closing shot from: not from behind the keeper, a tree or the hedge. */
   const clearView = (): number => {
@@ -156,11 +162,11 @@ export function createRound(kit: Kit): Game {
     const z = at.z + Math.cos(a) * reach;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3.2);
     camera.position.x += (x - camera.position.x) * k;
-    camera.position.y += ((wide ? 2.1 : 3.4) - camera.position.y) * k;
+    camera.position.y += ((wide ? 2.1 : 3.4) * shot() - camera.position.y) * k;
     camera.position.z += (z - camera.position.z) * k;
     // Beside the panel when there is width for it, above it when there is not.
     const aside = wide ? -reach * 0.35 : 0;
-    camera.lookAt(at.x + Math.cos(a) * aside, wide ? 1.35 : -2, at.z - Math.sin(a) * aside);
+    camera.lookAt(at.x + Math.cos(a) * aside, (wide ? 1.35 : -2) * shot(), at.z - Math.sin(a) * aside);
   };
 
   const finish = (won: boolean): void => {
@@ -190,7 +196,9 @@ export function createRound(kit: Kit): Game {
       flash(at.x, 3, at.z, LIGHT.grab, 60);
     } else {
       keeper.gloat();
-      caughtNet.position.set(at.x, 2.6, at.z);
+      // The net is as big as the goose has grown, so it goes over all of it.
+      caughtNet.scale.setScalar(grown());
+      caughtNet.position.set(at.x, 2.6 * grown(), at.z);
       caughtNet.visible = true;
       overlay.banner('BAGGED!', `${plural(score, 'sandwich')}: ${rank.title}`, 'danger');
       flash(at.x, 2.5, at.z, LIGHT.hit, 70);
@@ -209,7 +217,7 @@ export function createRound(kit: Kit): Game {
     effects.honk(at.x, at.z, bracket.range, 3 + level * 2);
     flash(mouth.x, mouth.y + 0.6, mouth.z, LIGHT.honk, 18 + level * 12);
     sound.honk(level);
-    overlay.shout(HONKS[level], mouth.x + Math.cos(yaw) * 2.3, 1.7 * grown(), mouth.z - Math.sin(yaw) * 2.3, 'plain', 'large', 0.5 + level * 0.08);
+    overlay.shout(HONKS[level], mouth.x + Math.cos(yaw) * 2.3, 1.7 * grown(), mouth.z - Math.sin(yaw) * 2.3, 'plain', 'large', 0.5 + level * 0.08, 'honk');
     if (!kit.reducedMotion) shake = Math.max(shake, 0.22 + level * 0.12);
     const throwAt = 1 + level * 0.22;
     const hit = picnics.honk(at.x, at.z, bracket.range, bracket.each, bracket.restock, (x, y, z, angle) => sandwiches.toss(x, y, z, angle, (2.2 + Math.random() * 1.1) * throwAt));
@@ -220,11 +228,11 @@ export function createRound(kit: Kit): Game {
         overlay.shout(picnics.cry(), picnic.x, 2.4, picnic.z, 'accent', 'medium', 1.3);
         effects.burst(picnic.x, 1.2, picnic.z, CRUMBS);
       }
-      if (hit.picnics.length >= 3) overlay.shout(`${hit.picnics.length} PICNICS AT ONCE!`, at.x, 4.2 * grown(), at.z, 'accent', 'large', 1.2);
+      if (hit.picnics.length >= 3) overlay.shout(`${hit.picnics.length} PICNICS AT ONCE!`, at.x, 4.2 * grown(), at.z, 'accent', 'large', 1.2, 'combo');
     } else {
       sound.play('empty');
       shrugs += 1;
-      overlay.shout(SHRUGS[shrugs % SHRUGS.length], at.x, 3 * grown(), at.z, 'plain', 'small', 0.9);
+      overlay.shout(SHRUGS[shrugs % SHRUGS.length], at.x, 3 * grown(), at.z, 'plain', 'small', 0.9, 'honk');
     }
   };
 
@@ -243,7 +251,7 @@ export function createRound(kit: Kit): Game {
     streak = 0;
     sound.play('hit');
     score -= sandwiches.spill(Math.min(SPILL, Math.ceil(score / 3)), at.x, at.z);
-    overlay.shout(feathers === 1 ? 'LAST FEATHER!' : 'OW! MY FEATHERS!', at.x, 2.8, at.z, 'danger', 'medium', 1.2);
+    overlay.shout(feathers === 1 ? 'LAST FEATHER!' : 'OW! MY FEATHERS!', at.x, 2.8, at.z, 'danger', 'medium', 1.2, 'hurt');
   };
 
   const steer = (dt: number, input: InputState): void => {
@@ -251,7 +259,7 @@ export function createRound(kit: Kit): Game {
     pitch = Math.max(0.5, Math.min(1.2, pitch - input.look.y));
     const { x: mx, y: my } = input.move;
     // A bigger goose has longer legs.
-    const speed = GOOSE.speed * (1 + (grown() - 1) * 0.35);
+    const speed = topSpeed(size);
     const wantX = (Math.cos(yaw) * mx - Math.sin(yaw) * my) * speed;
     const wantZ = (-Math.sin(yaw) * mx - Math.cos(yaw) * my) * speed;
     const grip = 1 - Math.exp(-dt * GOOSE.grip);
@@ -282,7 +290,7 @@ export function createRound(kit: Kit): Game {
     const before = streak;
     streak += got;
     if (streak >= STREAK_CALL && Math.floor(streak / STREAK_CALL) > Math.floor(before / STREAK_CALL)) {
-      overlay.shout(`STREAK x${streak}!`, at.x - 1.2, 3 * grown(), at.z, 'accent', 'large', 1);
+      overlay.shout(`STREAK x${streak}!`, at.x - 1.2, 3 * grown(), at.z, 'accent', 'large', 1, 'streak');
       sound.play('streak');
       effects.burst(at.x, 2 * grown(), at.z, CONFETTI);
     }
@@ -292,10 +300,10 @@ export function createRound(kit: Kit): Game {
     effects.burst(at.x, 1.1 * grown(), at.z, CRUMBS);
     flash(at.x, 2.2 * grown(), at.z, LIGHT.grab, 10 + got * 3);
     goose.gulp();
-    overlay.shout(`+${got}`, at.x + (Math.random() - 0.5), 2.4 * grown(), at.z, 'plain', got >= 5 ? 'large' : 'medium', 0.6);
+    overlay.shout(`+${got}`, at.x + (Math.random() - 0.5), 2.4 * grown(), at.z, 'plain', got >= 5 ? 'large' : 'medium', 0.6, 'grab');
     const rank = rankFor(score);
     if (rankFor(score - got).title !== rank.title) {
-      overlay.shout(`${rank.title.toUpperCase()}!`, at.x, 3.6 * grown(), at.z, 'accent', 'large', 1.4);
+      overlay.shout(`${rank.title.toUpperCase()}!`, at.x, 3.6 * grown(), at.z, 'accent', 'large', 1.4, 'rank');
       effects.burst(at.x, 2.4 * grown(), at.z, CONFETTI);
       sound.play('rank');
     }
@@ -304,7 +312,11 @@ export function createRound(kit: Kit): Game {
   /** The next tax bracket: everything gets bigger, and the screen says so. */
   const hike = (to: number): void => {
     level = to;
+    // The kit writes a meter's label only when it makes the meter: drop it, and
+    // readouts() makes it again, in the same place, with the new bracket's label.
+    kit.hud.meter('hike', '', null);
     const bracket = BRACKETS[level];
+    keeper.setPace(topSpeed(bracket.goose));
     overlay.banner(bracket.caption, bracket.detail, level === BRACKETS.length - 1 ? 'danger' : 'accent');
     sound.play('hike');
     keeper.setNet(bracket.net);
@@ -314,7 +326,7 @@ export function createRound(kit: Kit): Game {
     const fresh = picnics.open(bracket.picnics);
     if (fresh.length > 0) {
       posts = [...park.posts, ...picnics.posts()];
-      for (const picnic of fresh) overlay.shout('INCOMING!', picnic.x, 3, picnic.z, 'accent', 'medium', 1.1);
+      for (const picnic of fresh) overlay.shout('INCOMING!', picnic.x, 3, picnic.z, 'accent', 'medium', 1.1, '', true);
     }
   };
 
@@ -415,6 +427,7 @@ export function createRound(kit: Kit): Game {
     picnics.reset(BRACKETS[0].picnics);
     posts = [...park.posts, ...picnics.posts()];
     keeper.setNet(1);
+    keeper.setPace(topSpeed(BRACKETS[0].goose));
     sandwiches.clear();
     effects.clear();
     overlay.clear();
@@ -441,6 +454,7 @@ export function createRound(kit: Kit): Game {
       fitView();
       place(0, true);
       animate(0);
+      kit.hud.meter('hike', '', null);
       readouts();
       sound.play('whistle');
       overlay.banner(BRACKETS[0].caption, BRACKETS[0].detail, 'accent');
@@ -454,10 +468,10 @@ export function createRound(kit: Kit): Game {
         left -= dt;
         if (left < 5.5 && Math.ceil(left) !== before && left > 0) {
           sound.play('tick');
-          if (Math.ceil(left) < LAST_CALL) overlay.shout(String(Math.ceil(left)), at.x + 1.4, 3.4 * grown(), at.z, 'danger', 'large', 0.8);
+          if (Math.ceil(left) < LAST_CALL) overlay.shout(String(Math.ceil(left)), at.x + 1.4, 3.4 * grown(), at.z, 'danger', 'large', 0.8, 'count');
         }
         if (before > LAST_CALL && left <= LAST_CALL) {
-          overlay.shout('LAST CALL!', at.x, 4 * grown(), at.z, 'danger', 'large', 1.2);
+          overlay.shout('LAST CALL!', at.x, 4 * grown(), at.z, 'danger', 'large', 1.2, 'count');
           sound.play('siren');
           flash(at.x, 4, at.z, LIGHT.hit, 30);
         }
@@ -472,13 +486,13 @@ export function createRound(kit: Kit): Game {
           swimming = wet;
           for (let i = 0; i < 4; i += 1) effects.burst(at.x, 0.3, at.z, SPLASH);
           sound.play('splash');
-          overlay.shout(wet ? 'SPLOSH!' : 'DRIP DRIP', at.x, 2.6 * grown(), at.z, 'plain', wet ? 'medium' : 'small', 0.8);
+          overlay.shout(wet ? 'SPLOSH!' : 'DRIP DRIP', at.x, 2.6 * grown(), at.z, 'plain', wet ? 'medium' : 'small', 0.8, 'splash');
           if (wet && !kit.reducedMotion) shake = Math.max(shake, 0.2);
         }
         // Any button honks. There is nothing else for a goose to press.
         if (ready <= 0 && (input.pressed('primary') || input.pressed('jump') || input.pressed('use'))) honk();
         // Webbed feet slap faster the faster it goes.
-        const pace = Math.hypot(velocity.x, velocity.z) / (GOOSE.speed * (1 + (grown() - 1) * 0.35));
+        const pace = Math.hypot(velocity.x, velocity.z) / topSpeed(size);
         stepIn -= dt;
         if (pace > 0.25 && stepIn <= 0) {
           stepIn = 0.3 / Math.max(0.6, pace);
@@ -497,17 +511,17 @@ export function createRound(kit: Kit): Game {
       const heat = 1 - left / ROUND_SECONDS;
       const event = keeper.update(dt, clock, { x: at.x, z: at.z, vx: velocity.x, vz: velocity.z }, heat, posts, park.inPond(keeper.x, keeper.z));
       if (live) {
-        if (event === 'spotted') { sound.play('whistle'); overlay.shout('OI! GOOSE!', keeper.x, 3.4, keeper.z, 'danger', 'medium', 1.2); }
+        if (event === 'spotted') { sound.play('whistle'); overlay.shout('OI! GOOSE!', keeper.x, 3.4, keeper.z, 'danger', 'medium', 1.2, 'keeper'); }
         if (event === 'windup') {
           sound.play('windup');
-          overlay.shout('SWING!', keeper.x, 3.4, keeper.z, 'danger', 'medium', 0.7);
+          overlay.shout('SWING!', keeper.x, 3.4, keeper.z, 'danger', 'medium', 0.7, 'keeper');
           flash(keeper.x, 2.4, keeper.z, LIGHT.hit, 14);
         }
         if (event === 'strike') {
           sound.play('swipe');
           effects.burst(keeper.x + Math.sin(keeper.group.rotation.y) * 1.6, 0.1, keeper.z + Math.cos(keeper.group.rotation.y) * 1.6, DUST);
           if (safe <= 0 && keeper.reaches(at.x, at.z)) netted();
-          else overlay.shout('MISSED', keeper.x, 3.1, keeper.z, 'plain', 'small', 0.7);
+          else overlay.shout('MISSED', keeper.x, 3.1, keeper.z, 'plain', 'small', 0.7, 'keeper');
         }
         if (closing <= 0 && left <= 0) { left = 0; finish(true); }
       }
@@ -517,7 +531,7 @@ export function createRound(kit: Kit): Game {
         let rang = false;
         for (const picnic of picnics.refilled) {
           if (Math.hypot(picnic.x - at.x, picnic.z - at.z) > HEARD_WITHIN) continue;
-          overlay.shout('MORE LUNCH!', picnic.x, 2.8, picnic.z, 'accent', 'small', 1);
+          overlay.shout('MORE LUNCH!', picnic.x, 2.8, picnic.z, 'accent', 'small', 1, '', true);
           effects.burst(picnic.x, 1.4, picnic.z, CRUMBS);
           rang = true;
         }

@@ -21,7 +21,7 @@ export interface Park {
 
 const POND = { x: 4.6, z: -4.6, r: 3.5 };
 const TREES: Array<[number, number, number]> = [
-  [-5.4, -1.6, 1], [7.4, 11.6, 0.9], [-13.6, 11.8, 1.1], [14.6, 11, 1], [-15.4, -12.4, 1.15],
+  [-13.6, 11.8, 1.1], [14.6, 11, 1], [-15.4, -12.4, 1.15],
   [14.8, -13.6, 1.1], [-15.6, 2.4, 0.95], [15.8, -1.4, 1], [5.6, -15.2, 1], [10.8, 15.8, 0.9],
 ];
 
@@ -66,6 +66,8 @@ function lawnTexture(kit: Kit): THREE.CanvasTexture {
 
 const NAME_FACE = '900 {size}px ui-sans-serif, system-ui, -apple-system, sans-serif';
 const SUNSET = 0xffb36b;
+const FAR_TREES = 46;
+const FAR_LOW = 26;
 
 /** Words on a canvas, as a texture: the game's name where the goose can see it. */
 function words(kit: Kit, width: number, height: number, paint: (ctx: CanvasRenderingContext2D, font: (size: number) => string) => void): THREE.CanvasTexture {
@@ -98,8 +100,8 @@ export function buildPark(kit: Kit, scene: THREE.Scene): Park {
 
   scene.add(new THREE.HemisphereLight(0xf2fbff, 0x7fae62, 1.7));
   const sun = new THREE.DirectionalLight(0xfff0cf, 2.5);
-  // Low quality drops the shadows: the cheapest way to hold the frame rate on a weak machine.
-  sun.castShadow = kit.quality !== 'low';
+  // Low quality drops the shadows: the cheapest way to hold the frame rate on a
+  // weak machine. Read again every frame (update), since Settings can change it mid-session.
   const map = kit.quality === 'high' ? 2048 : 1024;
   sun.shadow.mapSize.set(map, map);
   sun.shadow.camera.left = -17;
@@ -196,7 +198,7 @@ export function buildPark(kit: Kit, scene: THREE.Scene): Park {
   // ---- trees ---------------------------------------------------------------
   const place = new THREE.Object3D();
   const shape = treeGeometry();
-  const plant = (spots: Array<[number, number, number]>, shadows: boolean): void => {
+  const plant = (spots: Array<[number, number, number]>, shadows: boolean): THREE.InstancedMesh => {
     const trees = new THREE.InstancedMesh(shape, PAINTED, spots.length);
     spots.forEach(([x, z, size], i) => {
       place.position.set(x, 0, z);
@@ -209,11 +211,16 @@ export function buildPark(kit: Kit, scene: THREE.Scene): Park {
     trees.receiveShadow = shadows;
     trees.frustumCulled = false;
     scene.add(trees);
+    return trees;
   };
   plant(TREES, true);
-  const ring = kit.quality === 'low' ? 26 : 46;
-  plant(Array.from({ length: ring }, (_, i): [number, number, number] => {
-    const a = (i / ring) * Math.PI * 2 + Math.random() * 0.08;
+  // The far ring: the even places first, then the odd, so Low (which draws only
+  // the first FAR_LOW) still has trees all the way round.
+  const ring = FAR_TREES;
+  const half = Math.ceil(ring / 2);
+  const far = plant(Array.from({ length: ring }, (_, i): [number, number, number] => {
+    const slot = i < half ? i * 2 : (i - half) * 2 + 1;
+    const a = (slot / ring) * Math.PI * 2 + Math.random() * 0.08;
     const d = 34 + Math.random() * 14;
     return [Math.cos(a) * d, Math.sin(a) * d, 1.6 + Math.random() * 1.1];
   }), false);
@@ -233,6 +240,9 @@ export function buildPark(kit: Kit, scene: THREE.Scene): Park {
     trees,
     inPond: (x, z) => Math.hypot(x - POND.x, z - POND.z) < POND.r - 0.25,
     update(clock, x, z, glow) {
+      const low = kit.quality === 'low';
+      sun.castShadow = !low;
+      far.count = low ? FAR_LOW : FAR_TREES;
       sky.lerpColors(day, dusk, glow * 0.8);
       scene.background = sky;
       if (fog) fog.color.copy(sky);

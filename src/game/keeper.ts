@@ -25,6 +25,8 @@ export interface Keeper {
   giveUp(): void;
   /** How big the net is: 1 at the start of a round. Reach grows with it. */
   setNet(scale: number): void;
+  /** The goose's top speed in this bracket: the keeper's pace is a share of it, so he keeps up as it grows. */
+  setPace(gooseTop: number): void;
   update(dt: number, clock: number, goose: Quarry, heat: number, posts: Post[], wading: boolean): KeeperEvent;
 }
 
@@ -107,6 +109,7 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
   let raise = -0.9;
   let netScale = 1;
   let netShown = 1;
+  let gooseTop = 7.2;
 
   const reaches = (gx: number, gz: number): boolean => {
     const dx = gx - x;
@@ -125,6 +128,7 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
     gloat() { mood = 'gloat'; vx = 0; vz = 0; },
     giveUp() { mood = 'recover'; timer = Infinity; },
     setNet(scale) { netScale = scale; },
+    setPace(top) { gooseTop = top; },
     reset(toX, toZ) {
       netScale = 1;
       netShown = 1;
@@ -147,8 +151,9 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
       let wantZ = 0;
       if (mood === 'wait' && timer <= 0) { mood = 'chase'; event = 'spotted'; }
       if (mood === 'chase' || mood === 'windup') {
-        // He runs at where the goose is about to be.
-        const lead = Math.min(0.35, gap * 0.05);
+        // He runs at where the goose will be by the time he gets there, so a
+        // goose that goes round in circles gets cut off.
+        const lead = Math.min(KEEPER.lead, gap / Math.max(1, gooseTop * KEEPER.fast));
         let toX = dx + goose.vx * lead;
         let toZ = dz + goose.vz * lead;
         const length = Math.hypot(toX, toZ) || 1;
@@ -168,7 +173,7 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
           toZ += alongZ * push;
         }
         const turned = Math.hypot(toX, toZ) || 1;
-        const pace = (KEEPER.slow + (KEEPER.fast - KEEPER.slow) * heat) * (wading ? KEEPER.wade : 1) * (mood === 'windup' ? 0.35 : 1);
+        const pace = gooseTop * (KEEPER.slow + (KEEPER.fast - KEEPER.slow) * heat) * (wading ? KEEPER.wade : 1) * (mood === 'windup' ? KEEPER.windupPace : 1);
         wantX = (toX / turned) * pace;
         wantZ = (toZ / turned) * pace;
         facing = turnTo(facing, Math.atan2(dx, dz), mood === 'windup' ? 3 : 8, dt);

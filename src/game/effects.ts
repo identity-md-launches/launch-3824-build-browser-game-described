@@ -31,7 +31,8 @@ export class Effects {
   private readonly light: THREE.PointLight;
   private glare = 0;
 
-  constructor(scene: THREE.Scene, most: number) {
+  /** `density` is read at each burst: the share of a burst's bits that fly, 0 to 1. */
+  constructor(scene: THREE.Scene, most: number, private readonly density: () => number) {
     this.most = most;
     const shape = new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2);
     for (let i = 0; i < RINGS; i += 1) {
@@ -72,7 +73,8 @@ export class Effects {
 
   burst(x: number, y: number, z: number, what: Burst): void {
     this.tint.set(what.color);
-    for (let i = 0; i < what.count; i += 1) {
+    const count = Math.max(1, Math.round(what.count * this.density()));
+    for (let i = 0; i < count; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const s = what.speed * (0.4 + Math.random() * 0.8);
       const b = this.bits[this.nextBit];
