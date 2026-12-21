@@ -1,4 +1,5 @@
 // The park keeper. Runs straight at the goose, corners badly, stops to swing.
+// His net grows with every tax bracket, to keep up with the goose.
 import * as THREE from 'three';
 import type { Post } from './park';
 import { ball, box, cone, ease, join, PAINTED, part, pill, solid, tube, turnTo } from './shapes';
@@ -22,6 +23,8 @@ export interface Keeper {
   gloat(): void;
   /** Time is up: hands on knees, out of breath. */
   giveUp(): void;
+  /** How big the net is: 1 at the start of a round. Reach grows with it. */
+  setNet(scale: number): void;
   update(dt: number, clock: number, goose: Quarry, heat: number, posts: Post[], wading: boolean): KeeperEvent;
 }
 
@@ -102,12 +105,14 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
   let timer: number = KEEPER.wait;
   let stride = 0;
   let raise = -0.9;
+  let netScale = 1;
+  let netShown = 1;
 
   const reaches = (gx: number, gz: number): boolean => {
     const dx = gx - x;
     const dz = gz - z;
     const d = Math.hypot(dx, dz);
-    return d < KEEPER.hitWithin && (d < 0.9 || (dx * Math.sin(facing) + dz * Math.cos(facing)) / d > 0.35);
+    return d < KEEPER.hitWithin * netScale && (d < 0.9 * netScale || (dx * Math.sin(facing) + dz * Math.cos(facing)) / d > 0.35);
   };
 
   return {
@@ -119,7 +124,10 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
     reaches,
     gloat() { mood = 'gloat'; vx = 0; vz = 0; },
     giveUp() { mood = 'recover'; timer = Infinity; },
+    setNet(scale) { netScale = scale; },
     reset(toX, toZ) {
+      netScale = 1;
+      netShown = 1;
       x = toX;
       z = toZ;
       vx = 0;
@@ -165,7 +173,7 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
         wantZ = (toZ / turned) * pace;
         facing = turnTo(facing, Math.atan2(dx, dz), mood === 'windup' ? 3 : 8, dt);
       }
-      if (mood === 'chase' && gap < KEEPER.swingAt) { mood = 'windup'; timer = KEEPER.windup; event = 'windup'; }
+      if (mood === 'chase' && gap < KEEPER.swingAt * netScale) { mood = 'windup'; timer = KEEPER.windup; event = 'windup'; }
       else if (mood === 'windup' && timer <= 0) { mood = 'swing'; timer = KEEPER.swing; event = 'strike'; }
       else if (mood === 'swing' && timer <= 0) { mood = 'recover'; timer = KEEPER.recover; }
       else if (mood === 'recover' && timer <= 0) { mood = 'chase'; }
@@ -201,11 +209,16 @@ export function buildKeeper(scene: THREE.Scene): Keeper {
       swing.rotation.x = raise;
       if (mood === 'gloat') body.position.y = Math.abs(Math.sin(clock * 9)) * 0.16;
 
+      // The net swells to its new size with a wobble.
+      netShown = ease(netShown, netScale, 6, dt);
+      bag.scale.setScalar(netShown + Math.sin(clock * 18) * Math.max(0, netScale - netShown) * 2);
+      bag.position.z = 2.7 + (netShown - 1) * 0.9;
+
       const ready = mood === 'windup' ? 1 - Math.max(0, timer) / KEEPER.windup : 0;
       warning.visible = mood === 'windup' || mood === 'swing';
-      warning.position.x = x + Math.sin(facing) * 1.5;
-      warning.position.z = z + Math.cos(facing) * 1.5;
-      warning.scale.setScalar(0.7 + ready * 0.6);
+      warning.position.x = x + Math.sin(facing) * 1.5 * netScale;
+      warning.position.z = z + Math.cos(facing) * 1.5 * netScale;
+      warning.scale.setScalar((0.7 + ready * 0.6) * netScale);
       warning.material.opacity = 0.3 + ready * 0.4;
       return event;
     },

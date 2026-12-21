@@ -8,7 +8,41 @@ One kit serves every kind of game. The brief of each job says which kind it is b
 (an adventure, an arcade game, a joke game, a puzzle, a calm place, or whatever its
 creator described) and with that how long a run is, how it ends and what it is scored on.
 
-The sample game is Lamplight: a lamplighter crossing a fogbound ruin at night.
+The game in `src/game` is **Goose Tax**. You are a goose in a bowler hat, and lunch is taxable: honk
+at picnickers, grab the sandwiches they drop and dodge the park keeper's net for 45 seconds. Every
+nine seconds the tax bracket goes up (TAX HIKE!, PICNIC RUSH!, MEGA HONK!, TOTAL GOOSE TAX!) and
+the goose, the honk, the lunches and the net all get bigger. The end screen gives your count and a
+rank from Gosling to Tax Authority. Its design and the full validation record are in
+[DESIGN.md](DESIGN.md).
+
+## Install, preview and rebuild Goose Tax
+
+```bash
+npm ci                 # install exactly what package-lock.json lists
+npm run dev            # play it at the address Vite prints
+npm run build          # publisher's source check, then the static export in dist/
+npx vite preview       # serve the built dist/ locally
+npx tsc --noEmit -p .  # typecheck
+```
+
+`dist/` is committed, with relative asset URLs (`base: './'`), so it can be served from any folder
+or gateway path. Rebuild it after any change to `src/game` and commit it again.
+
+### Checks run for stage 2 (actual results)
+
+- `npm run check`: `src/game is clean (13 files)`.
+- `npx tsc --noEmit -p .`: no errors.
+- `npm run build`: passed; `dist/assets/index-*.js` is 750 kB (207 kB gzip).
+- 48 headless bot rounds of the game's own code in Node, at four skill levels. Rounds reached
+  brackets 2 to 5, and every rank came up. Good bots scored a median of 63 sandwiches.
+- Chromium (headless, software WebGL) on `dist/` at 1280x720 with the keyboard, and at 390x844 and
+  844x390 with emulated touch. Play started, the HUD showed, and a honk registered on desktop. There
+  were no page errors and no failed requests.
+- Design probe (`taste.mjs`): 15 of 17 checks passed. `casing` and `tracking` fail on the kit's
+  protected title-screen CSS.
+- Not done: the browser ran at about one frame a second, so later brackets and the end screen were
+  only checked in the bot rounds. No screen reader, real phones, Firefox or Safari, and nobody
+  listened to the sound.
 
 ## Run it
 

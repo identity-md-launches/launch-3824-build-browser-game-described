@@ -18,10 +18,13 @@ export interface Goose {
   /** The end of the beak, where a honk comes out. */
   beak: THREE.Object3D;
   honk(): void;
+  /** A sandwich went on the pile: a squash and a stretch. */
+  gulp(): void;
   update(dt: number, pose: GoosePose): void;
 }
 
 const NECK = 0.78;
+/** The size it starts a round at; the round grows it from there. */
 const GOOSE_SCALE = 1.25;
 
 export function buildGoose(): Goose {
@@ -104,15 +107,20 @@ export function buildGoose(): Goose {
   let stride = 0;
   let loud = 0;
   let depth = 0;
+  let gulp = 0;
   return {
     group,
     back,
     beak,
     honk() { loud = 1; },
+    gulp() { gulp = 1; },
     update(dt, pose) {
       clock += dt;
       stride += dt * (5 + pose.pace * 13) * (pose.pace > 0.05 ? 1 : 0);
       loud = Math.max(0, loud - dt * 3);
+      gulp = Math.max(0, gulp - dt * 5);
+      const squash = Math.sin(gulp * Math.PI);
+      sway.scale.set(1 + squash * 0.14, 1 - squash * 0.12, 1 + squash * 0.14);
       const shout = loud > 0 ? Math.sin(Math.min(1, loud * 1.6) * Math.PI * 0.5) : 0;
       const step = Math.sin(stride);
       const kick = pose.caught ? Math.sin(clock * 24) : 0;

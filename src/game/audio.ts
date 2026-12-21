@@ -2,10 +2,11 @@
 // march, birds, and one very rude honk. All of it goes to the kit's output.
 import type { Kit } from '../platform/kit/types';
 
-export type Cue = 'scream' | 'empty' | 'whistle' | 'windup' | 'swipe' | 'hit' | 'bagged' | 'tick' | 'win' | 'restock';
+export type Cue = 'scream' | 'empty' | 'whistle' | 'windup' | 'swipe' | 'hit' | 'bagged' | 'tick' | 'win' | 'restock' | 'hike' | 'land' | 'rank';
 
 export interface Sound {
-  honk(): void;
+  /** `size` is the tax bracket, 0 to 4: a bigger goose honks lower, longer and with an echo. */
+  honk(size: number): void;
   /** A sandwich picked up. The pitch climbs with the streak. */
   grab(streak: number): void;
   play(cue: Cue): void;
@@ -112,11 +113,16 @@ export function createSound(kit: Kit): Sound {
   };
 
   return {
-    honk() {
+    honk(size) {
       const at = ctx.currentTime;
-      const pitch = 285 + Math.random() * 60;
-      goose(at, pitch, 0.34, 0.62);
-      if (Math.random() < 0.35) goose(at + 0.24, pitch * 1.12, 0.2, 0.45);
+      const pitch = (285 + Math.random() * 60) * Math.pow(0.84, size);
+      const length = 0.34 + size * 0.07;
+      goose(at, pitch, length, 0.62);
+      if (size >= 2) goose(at, pitch * 0.5, length, 0.35);
+      if (Math.random() < 0.35) goose(at + length * 0.7, pitch * 1.12, 0.2, 0.45);
+      // From the third bracket on the park echoes it back.
+      for (let i = 1; i < size; i += 1) goose(at + i * 0.21, pitch * (1 - i * 0.02), length * 0.8, 0.5 * Math.pow(0.55, i));
+      if (size >= 3) tone(mix, 'sine', 90, 38, at, 0.5, 0.55);
     },
     grab(streak) {
       const at = ctx.currentTime;
@@ -154,6 +160,18 @@ export function createSound(kit: Kit): Sound {
         [6, 5, 4, 3].forEach((n, i) => {
           tone(mix, 'sawtooth', note(n - 12), note(n - 12) * (i === 3 ? 0.86 : 0.98), at + 0.18 + i * 0.27, i === 3 ? 0.75 : 0.25, 0.2, 0.03);
         });
+      } else if (cue === 'hike') {
+        // A brass stab and a cymbal: the bracket has gone up.
+        [0, 4, 7, 12].forEach((n, i) => {
+          tone(mix, 'sawtooth', note(n), note(n), at + i * 0.07, i === 3 ? 0.55 : 0.12, 0.16, 0.01);
+          tone(mix, 'square', note(n - 12), note(n - 12), at + i * 0.07, i === 3 ? 0.55 : 0.12, 0.08, 0.01);
+        });
+        hiss(9000, 5000, 0.6, at + 0.21, 0.7, 0.28);
+      } else if (cue === 'land') {
+        tone(mix, 'sine', 140, 40, at, 0.3, 0.7);
+        hiss(800, 200, 0.7, at, 0.25, 0.4);
+      } else if (cue === 'rank') {
+        [12, 16, 19, 24].forEach((n, i) => tone(mix, 'triangle', note(n), note(n), at + i * 0.06, 0.18, 0.2));
       } else if (cue === 'tick') {
         tone(mix, 'square', 1250, 1250, at, 0.045, 0.12);
       } else if (cue === 'win') {

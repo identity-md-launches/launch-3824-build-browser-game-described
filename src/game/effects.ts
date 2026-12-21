@@ -1,4 +1,5 @@
 // What a honk does to the air, and the bits that fly: feathers, crumbs, dust.
+// Every action and every hit also flashes a light where it happened.
 import * as THREE from 'three';
 
 interface Ring { mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; age: number; reach: number }
@@ -10,6 +11,13 @@ export const FEATHERS_FLY: Burst = { count: 22, color: 0xffffff, speed: 4.5, lif
 export const CRUMBS: Burst = { count: 7, color: 0xf0c27a, speed: 2.4, lift: 3, size: 0.1, life: 0.5, fall: 12 };
 export const DUST: Burst = { count: 2, color: 0xe6d6ae, speed: 0.7, lift: 1, size: 0.15, life: 0.4, fall: 1 };
 export const SPLASH: Burst = { count: 3, color: 0xdff6ff, speed: 1.6, lift: 2.6, size: 0.13, life: 0.45, fall: 9 };
+export const CONFETTI: Burst = { count: 26, color: 0xffc04a, speed: 6, lift: 7, size: 0.18, life: 1.4, fall: 7 };
+export const LANDING: Burst = { count: 14, color: 0xe6d6ae, speed: 4, lift: 2, size: 0.22, life: 0.6, fall: 4 };
+
+/** The colours a flash can be. */
+export const LIGHT = { honk: 0xfff1a8, grab: 0xffc04a, hit: 0xff3b30, hike: 0xffe9c2 };
+
+const RINGS = 12;
 
 export class Effects {
   private rings: Ring[] = [];
@@ -20,11 +28,13 @@ export class Effects {
   private nextRing = 0;
   private readonly place = new THREE.Object3D();
   private readonly tint = new THREE.Color();
+  private readonly light: THREE.PointLight;
+  private glare = 0;
 
   constructor(scene: THREE.Scene, most: number) {
     this.most = most;
     const shape = new THREE.RingGeometry(0.86, 1, 56).rotateX(-Math.PI / 2);
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < RINGS; i += 1) {
       const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: 0xfff3b8, transparent: true, opacity: 0, depthWrite: false }));
       mesh.visible = false;
       scene.add(mesh);
@@ -37,14 +47,24 @@ export class Effects {
       this.mesh.setColorAt(i, this.tint);
     }
     scene.add(this.mesh);
+    this.light = new THREE.PointLight(LIGHT.honk, 0, 16, 1.4);
+    scene.add(this.light);
   }
 
-  /** Rings of noise along the grass, out to where a honk is heard. */
-  honk(x: number, z: number, reach: number): void {
-    for (let i = 0; i < 3; i += 1) {
+  /** A light that blooms at a place and dies away in a fraction of a second. */
+  flash(x: number, y: number, z: number, color: number, power: number): void {
+    if (power < this.glare * 0.6) return;
+    this.glare = power;
+    this.light.color.set(color);
+    this.light.position.set(x, y, z);
+  }
+
+  /** Rings of noise along the grass, out to where a honk is heard. More rings, louder honk. */
+  honk(x: number, z: number, reach: number, rings = 3): void {
+    for (let i = 0; i < Math.min(rings, RINGS); i += 1) {
       const ring = this.rings[this.nextRing];
       this.nextRing = (this.nextRing + 1) % this.rings.length;
-      ring.age = -i * 0.16;
+      ring.age = -i * (0.48 / rings);
       ring.reach = reach;
       ring.mesh.position.set(x, 0.12 + i * 0.02, z);
     }
@@ -68,11 +88,15 @@ export class Effects {
   }
 
   clear(): void {
+    this.glare = 0;
+    this.light.intensity = 0;
     for (const ring of this.rings) ring.age = 1;
     for (const bit of this.bits) bit.age = bit.life;
   }
 
   update(dt: number): void {
+    this.glare *= Math.exp(-dt * 7);
+    this.light.intensity = this.glare;
     for (const ring of this.rings) {
       ring.age = Math.min(1, ring.age + dt * 2.6);
       ring.mesh.visible = ring.age > 0 && ring.age < 1;

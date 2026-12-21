@@ -1,5 +1,5 @@
-// What is written over the park: shouts, the one hint a new player needs, and
-// arrows to what is off the screen. All of it stays inside the part of the view
+// What is written over the park: shouts, the banner that announces each tax
+// bracket, the one hint a new player needs, and arrows to what is off the screen. All of it stays inside the part of the view
 // the kit leaves free (kit.hud.layout), whichever of its three layouts is up.
 import * as THREE from 'three';
 import type { Hud, HudLayout } from '../platform/kit/types';
@@ -14,14 +14,21 @@ export interface Pointer { x: number; y: number; z: number; tone: Tone; label: s
 export interface Hint { x: number; z: number; text: string; detail: string }
 
 interface Shout { x: number; y: number; z: number; text: string; tone: Tone; size: Size; age: number; life: number; tilt: number }
+interface Banner { text: string; detail: string; tone: Tone; age: number; life: number }
 
+/** The type scale of everything drawn over the view: four sizes. */
 const SIZES: Record<Size, number> = { small: 16, medium: 24, large: 44 };
+const BANNER = 72;
+const BANNER_SECONDS = 1.9;
 const FILLS: Record<Tone, string> = { plain: THEME.ink, accent: THEME.accent, danger: DANGER_TEXT };
 const FACE = 'ui-sans-serif, system-ui, -apple-system, sans-serif';
 const MARGIN = 10;
 
 export class Overlay {
   private shouts: Shout[] = [];
+  private banners: Banner[] = [];
+  /** The red rim round the view when the net lands, 0 to 1. */
+  private rim = 0;
   private readonly spot = new THREE.Vector3();
   private readonly ctx: CanvasRenderingContext2D | null;
 
@@ -34,8 +41,20 @@ export class Overlay {
     this.shouts.push({ x, y, z, text, tone, size, age: 0, life, tilt: (Math.random() - 0.5) * 0.22 });
   }
 
+  /** A caption across the top of the free part of the view: a few words, big. */
+  banner(text: string, detail: string, tone: Tone): void {
+    this.banners = [{ text, detail, tone, age: 0, life: BANNER_SECONDS }];
+  }
+
+  /** Reddens the edge of the view for a moment. Never with reduced motion. */
+  hurt(): void {
+    this.rim = 1;
+  }
+
   clear(): void {
     this.shouts = [];
+    this.banners = [];
+    this.rim = 0;
     this.wipe();
   }
 
@@ -142,6 +161,42 @@ export class Overlay {
       this.write(ctx, layout, s.text, this.spot.x, this.spot.y, SIZES[s.size] * scale * pop, FILLS[s.tone], still ? 0 : s.tilt);
     }
     ctx.globalAlpha = 1;
+    this.banners = this.banners.filter((b) => {
+      b.age += dt;
+      return b.age < b.life;
+    });
+    for (const b of this.banners) {
+      const t = b.age / b.life;
+      const { free } = layout;
+      const pop = still ? 1 : t < 0.1 ? 0.4 + (t / 0.1) * 0.75 : Math.max(1, 1.15 - (t - 0.1) * 1.5);
+      const size = BANNER * scale * pop;
+      const y = free.top + Math.max(size * 0.8, (free.bottom - free.top) * 0.24);
+      ctx.globalAlpha = Math.min(1, (1 - t) * 4);
+      this.write(ctx, layout, b.text, (free.left + free.right) / 2, y, size, FILLS[b.tone], still ? 0 : -0.04);
+      if (b.detail) this.write(ctx, layout, b.detail, (free.left + free.right) / 2, y + size * 0.78, SIZES.medium * scale, THEME.ink, 0);
+    }
+    ctx.globalAlpha = 1;
+    if (this.rim > 0.01 && !still) {
+      const w = layout.width;
+      const h = layout.height;
+      const edge = Math.min(w, h) * 0.12;
+      const glow = ctx.createLinearGradient(0, 0, 0, edge);
+      glow.addColorStop(0, DANGER_TEXT);
+      glow.addColorStop(1, 'rgba(255, 106, 92, 0)');
+      ctx.globalAlpha = this.rim * 0.7;
+      // Four soft bands, one along each edge, each drawn in its own turned frame.
+      const sides: Array<[number, number, number, number]> = [[0, 0, 0, w], [w, h, Math.PI, w], [0, h, -Math.PI / 2, h], [w, 0, Math.PI / 2, h]];
+      for (const [x, y, turn, length] of sides) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(turn);
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, length, edge);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+    this.rim *= Math.exp(-dt * 4);
     if (hint && this.project(camera, layout, hint.x, 0, hint.z)) {
       const size = SIZES.large * scale * 0.8;
       const x = this.spot.x;
