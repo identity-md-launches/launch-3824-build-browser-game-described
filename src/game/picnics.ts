@@ -75,6 +75,8 @@ export interface Picnics {
    * Returns the picnics that landed this frame.
    */
   update(dt: number, clock: number, gooseX: number, gooseZ: number, fling: number): Picnic[];
+  /** The picnics whose baskets filled up again during the last update. */
+  refilled: Picnic[];
 }
 
 function checks(kit: Kit, color: string): THREE.CanvasTexture {
@@ -187,6 +189,7 @@ export function buildPicnics(kit: Kit, scene: THREE.Scene, lunchShape: THREE.Buf
   };
 
   const landed: Picnic[] = [];
+  const refilled: Picnic[] = [];
   let cries = 0;
   return {
     posts() {
@@ -195,6 +198,7 @@ export function buildPicnics(kit: Kit, scene: THREE.Scene, lunchShape: THREE.Buf
       return all;
     },
     list,
+    refilled,
     reset(count) {
       list.forEach((picnic, i) => {
         picnic.restock = 0;
@@ -251,6 +255,7 @@ export function buildPicnics(kit: Kit, scene: THREE.Scene, lunchShape: THREE.Buf
     cry() { cries += 1; return CRIES[cries % CRIES.length]; },
     update(dt, clock, gooseX, gooseZ, fling) {
       landed.length = 0;
+      refilled.length = 0;
       for (const picnic of list) {
         if (!picnic.open) continue;
         if (picnic.fall > 0) {
@@ -262,7 +267,10 @@ export function buildPicnics(kit: Kit, scene: THREE.Scene, lunchShape: THREE.Buf
         const had = picnic.restock > 0;
         picnic.restock = Math.max(0, picnic.restock - dt);
         const stocked = picnic.restock <= 0;
-        if (had && stocked) for (const person of picnic.people) person.hands = 0;
+        if (had && stocked) {
+          for (const person of picnic.people) person.hands = 0;
+          refilled.push(picnic);
+        }
         picnic.marker.visible = stocked;
         picnic.marker.position.y = 2.55 + Math.sin(clock * 5 + picnic.x) * 0.16;
         picnic.marker.rotation.y = clock * 2;

@@ -28,21 +28,21 @@ npx tsc --noEmit -p .  # typecheck
 `dist/` is committed, with relative asset URLs (`base: './'`), so it can be served from any folder
 or gateway path. Rebuild it after any change to `src/game` and commit it again.
 
-### Checks run for stage 2 (actual results)
+### Checks run for stage 3 (actual results)
 
-- `npm run check`: `src/game is clean (13 files)`.
-- `npx tsc --noEmit -p .`: no errors.
-- `npm run build`: passed; `dist/assets/index-*.js` is 750 kB (207 kB gzip).
-- 48 headless bot rounds of the game's own code in Node, at four skill levels. Rounds reached
-  brackets 2 to 5, and every rank came up. Good bots scored a median of 63 sandwiches.
-- Chromium (headless, software WebGL) on `dist/` at 1280x720 with the keyboard, and at 390x844 and
-  844x390 with emulated touch. Play started, the HUD showed, and a honk registered on desktop. There
-  were no page errors and no failed requests.
-- Design probe (`taste.mjs`): 15 of 17 checks passed. `casing` and `tracking` fail on the kit's
+- `npm run check`: `src/game is clean (13 files)`. `npx tsc --noEmit -p .`: no errors.
+- `npm run build`: passed; `dist/assets/index-*.js` is 752 kB (208 kB gzip), with relative URLs.
+- Full rounds in headless Chromium (software WebGL) on `dist/`, start to end screen, on each input:
+  keyboard at 1280x720, touch at 390x844 and 844x390, an emulated controller at 1280x720. No page
+  errors, no requests outside the page.
+- 20 headless bot rounds of the game code in Node (4 with reduced motion): every new event ran without
+  errors, and a bot that runs from the keeper survived all 20, median 87 sandwiches.
+- Per frame, play draws 83 calls and about 73k triangles. 30 fps on a real laptop GPU was not measured:
+  this machine has no GPU.
+- Design probe (`taste.mjs`): 14 of 16 checks passed. `casing` and `tracking` fail on the kit's
   protected title-screen CSS.
-- Not done: the browser ran at about one frame a second, so later brackets and the end screen were
-  only checked in the bot rounds. No screen reader, real phones, Firefox or Safari, and nobody
-  listened to the sound.
+- Not done: screen reader, real phones, real controllers, Firefox or Safari, and nobody listened to the
+  sound. Details and the interface review are in [DESIGN.md](DESIGN.md).
 
 ## Run it
 

@@ -1,8 +1,9 @@
 // Every sound is made here from oscillators and noise: a pompous little tuba
-// march, birds, and one very rude honk. All of it goes to the kit's output.
+// march over a bed of park air and picnic chatter, birds, slapping goose feet,
+// and one very rude honk. All of it goes to the kit's output.
 import type { Kit } from '../platform/kit/types';
 
-export type Cue = 'scream' | 'empty' | 'whistle' | 'windup' | 'swipe' | 'hit' | 'bagged' | 'tick' | 'win' | 'restock' | 'hike' | 'land' | 'rank';
+export type Cue = 'scream' | 'empty' | 'whistle' | 'windup' | 'swipe' | 'hit' | 'bagged' | 'tick' | 'win' | 'restock' | 'hike' | 'land' | 'rank' | 'splash' | 'streak' | 'siren';
 
 export interface Sound {
   /** `size` is the tax bracket, 0 to 4: a bigger goose honks lower, longer and with an echo. */
@@ -10,6 +11,8 @@ export interface Sound {
   /** A sandwich picked up. The pitch climbs with the streak. */
   grab(streak: number): void;
   play(cue: Cue): void;
+  /** One webbed foot down. A bigger goose slaps lower; in the pond it paddles. */
+  step(size: number, wet: boolean): void;
   /** Called every frame. `hurry` is 0 to 1; `playing` runs the march. */
   update(dt: number, playing: boolean, hurry: number): void;
 }
@@ -96,6 +99,41 @@ export function createSound(kit: Kit): Sound {
     }
   };
 
+  // The bed under everything, title screen included: park air and far-off
+  // picnic chatter, each breathing slowly on its own clock.
+  const long = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const brown = long.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < brown.length; i += 1) {
+    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+    brown[i] = last * 3.5;
+  }
+  const bed = ctx.createGain();
+  bed.gain.value = 0.9;
+  bed.connect(mix);
+  const layer = (frequency: number, kind: BiquadFilterType, q: number, level: number, sway: number, rate: number): void => {
+    const source = ctx.createBufferSource();
+    source.buffer = long;
+    source.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = kind;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = rate;
+    const depth = ctx.createGain();
+    depth.gain.value = sway;
+    lfo.connect(depth).connect(gain.gain);
+    source.connect(filter).connect(gain).connect(bed);
+    source.start(0, Math.random() * 2);
+    lfo.start();
+  };
+  layer(420, 'lowpass', 0.7, 0.22, 0.09, 0.11);
+  layer(330, 'bandpass', 1.6, 0.12, 0.06, 0.73);
+  layer(900, 'bandpass', 2.2, 0.05, 0.03, 1.3);
+
   let beat = 0;
   let nextAt = 0;
   let birdIn = 1;
@@ -172,6 +210,18 @@ export function createSound(kit: Kit): Sound {
         hiss(800, 200, 0.7, at, 0.25, 0.4);
       } else if (cue === 'rank') {
         [12, 16, 19, 24].forEach((n, i) => tone(mix, 'triangle', note(n), note(n), at + i * 0.06, 0.18, 0.2));
+      } else if (cue === 'splash') {
+        hiss(1800, 400, 0.9, at, 0.35, 0.55);
+        tone(mix, 'sine', 320, 90, at, 0.18, 0.4);
+        tone(mix, 'sine', 700, 1400, at + 0.12, 0.08, 0.12);
+      } else if (cue === 'streak') {
+        [0, 7, 12, 19].forEach((n, i) => tone(mix, 'square', note(n + 12), note(n + 12), at + i * 0.05, 0.1, 0.09));
+        hiss(7000, 9000, 0.8, at + 0.15, 0.3, 0.16);
+      } else if (cue === 'siren') {
+        for (let i = 0; i < 3; i += 1) {
+          tone(mix, 'square', 880, 660, at + i * 0.26, 0.24, 0.08);
+          tone(mix, 'sawtooth', 440, 330, at + i * 0.26, 0.24, 0.07);
+        }
       } else if (cue === 'tick') {
         tone(mix, 'square', 1250, 1250, at, 0.045, 0.12);
       } else if (cue === 'win') {
@@ -184,9 +234,20 @@ export function createSound(kit: Kit): Sound {
         tone(mix, 'sine', note(15), note(22), at, 0.12, 0.09);
       }
     },
+    step(size, wet) {
+      const at = ctx.currentTime;
+      if (wet) {
+        hiss(900, 500, 1.2, at, 0.12, 0.22);
+        return;
+      }
+      const f = (170 + Math.random() * 40) * Math.pow(0.85, size);
+      tone(mix, 'sine', f, f * 0.45, at, 0.07, 0.3);
+      hiss(2600, 1200, 1.5, at, 0.04, 0.12);
+    },
     update(dt, playing, hurry) {
       if (ctx.state !== 'running') return;
       music.gain.setTargetAtTime(playing ? 0.62 : 0, ctx.currentTime, playing ? 0.05 : 0.2);
+      bed.gain.setTargetAtTime(playing ? 0.55 : 0.9, ctx.currentTime, 0.4);
       if (playing) {
         const length = 60 / (232 + hurry * 84);
         if (nextAt < ctx.currentTime - 0.2) { nextAt = ctx.currentTime + 0.05; beat = 0; }

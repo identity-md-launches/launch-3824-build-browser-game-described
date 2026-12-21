@@ -148,7 +148,10 @@ export class Overlay {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
+    // Arrows step back while a banner is up, so the caption reads first.
+    ctx.globalAlpha = this.banners.length > 0 ? 0.35 : 1;
     for (const target of pointers) this.point(ctx, camera, layout, target);
+    ctx.globalAlpha = 1;
     this.shouts = this.shouts.filter((s) => {
       s.age += dt;
       return s.age < s.life;

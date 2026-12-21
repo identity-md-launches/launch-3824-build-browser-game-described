@@ -98,7 +98,8 @@ export function buildPark(kit: Kit, scene: THREE.Scene): Park {
 
   scene.add(new THREE.HemisphereLight(0xf2fbff, 0x7fae62, 1.7));
   const sun = new THREE.DirectionalLight(0xfff0cf, 2.5);
-  sun.castShadow = true;
+  // Low quality drops the shadows: the cheapest way to hold the frame rate on a weak machine.
+  sun.castShadow = kit.quality !== 'low';
   const map = kit.quality === 'high' ? 2048 : 1024;
   sun.shadow.mapSize.set(map, map);
   sun.shadow.camera.left = -17;

@@ -1,6 +1,7 @@
 # Goose Tax: design and validation
 
-Stage 2 of 3: depth. The joke escalates through the round. This describes what is in `src/game` now.
+Stage 3 of 3: finish. Loud, silly and complete: every event has a motion, a sound, a light and a caption, under a
+continuous sound bed. This describes what is in `src/game` now.
 
 ## Overview
 
@@ -54,9 +55,45 @@ small cream labels can be read on it; check contrast again before lightening it.
 The kit's face is the system sans stack in `src/platform/shell.css`. The overlay uses
 `ui-sans-serif, system-ui, -apple-system, sans-serif` at weight 900 in three sizes (`SIZES` in
 `src/game/overlay.ts`): small 16, medium 24, large 44, and one banner size, 72, for the bracket
-captions (`BANNER`). Four sizes in all. The main hint is 0.8 of large, and phones use 0.82 of each.
+captions (`BANNER`). With the main hint at 0.8 of large (35) that is five sizes in use, inside the bar of six; phones use 0.82 of each.
 The in-world name is the same face at 900 weight, painted on canvas textures (`words` in `park.ts`). Copy is sentence case for sentences and capitals for shouts. A line wider than the free
 area is scaled down to fit, never cut.
+
+## Sound
+
+All in `src/game/audio.ts`, built from oscillators and noise and routed through one compressor into
+`kit.audio.out`.
+
+- Bed, always on (title, play and end): three layers of looped brown noise (a 420 Hz low-passed park air,
+  a 330 Hz band of far-off picnic chatter, a 900 Hz rustle), each swelling on its own slow LFO (0.11, 0.73
+  and 1.3 Hz), at 0.9 gain on menus and 0.55 under the march. Birds chirp every 1.2 to 4.2 s on top.
+- Music, during play: a tuba-and-clarinet march, 232 bpm, speeding to 316 bpm in the last 12 seconds.
+- Effects: honk (a formant-filtered saw that drops and echoes as the goose grows), grab (climbs with
+  the streak), scream, wasted honk, whistle (keeper spots you), trombone wind-up, swipe, hit, bagged, win,
+  bracket stab, picnic landing, rank-up, streak, splash, last-call siren, countdown tick, basket refill,
+  and a foot slap every step (lower for a bigger goose; a paddle in the pond).
+
+## Event table
+
+Every event the player causes or meets, with its motion, sound, light and caption (`round.ts`):
+
+| Event | Motion | Sound | Caption |
+| --- | --- | --- | --- |
+| Waddle | Leg stride, body sway, dust puffs | Foot slap per step | Hint "LUNCH / Waddle over here" until the first grab |
+| Honk | Neck stretch, wings flap, rings to range, camera shake | Honk (deeper and echoing by bracket) | HONK! to HOOOOONK!!! |
+| Honk hits picnics | Picnickers jump and flail, lunch flies, crumbs | Scream | A picnicker cry; N PICNICS AT ONCE! for 3+ |
+| Honk hits nobody | Rings | Wasted-honk thud | NOBODY HEARD, HONK? HELLO?, WASTED HONK, TAX-FREE ZONE |
+| Grab | Squash, crumbs, pile grows on the back | Rising pickup | +N |
+| Streak of 5, 10, 15... | Confetti | Arpeggio and shimmer | STREAK xN! |
+| Rank up | Confetti | Fanfare | The rank, in capitals |
+| Into or out of the pond | Goose sinks, 4 splash bursts, small shake | Splash | SPLOSH! / DRIP DRIP |
+| Basket refills nearby | Crumb burst, lunch back in hands | Refill ping | MORE LUNCH! |
+| Keeper spots you | Keeper turns and runs | Whistle | OI! GOOSE! |
+| Keeper winds up | Net raised back | Trombone slide | SWING! (red light) |
+| Net misses / hits | Dust / feathers, knockback, red rim, shake | Swipe / hit | MISSED / OW! MY FEATHERS!, LAST FEATHER! |
+| Tax bracket | Goose grows with a boing, sky warms, picnics drop in | Brass stab and cymbal | Banner and detail line; INCOMING! |
+| Last 5 seconds | Light | Siren, then ticks | LAST CALL!, then 4, 3, 2, 1 |
+| Time up / netted | Confetti / net drops over the goose | Win fanfare / bagged slide | TAX SEASON OVER! / BAGGED! and the rank |
 
 ## Layout
 
@@ -66,6 +103,8 @@ area is scaled down to fit, never cut.
 - The banner is centred in `free`, a quarter of the way down it (never closer to the top than 0.8 of its
   own size), with its one-line detail under it at medium size. It pops in, holds and fades in 1.9 s; a
   new banner replaces the old one.
+- Arrows to off-screen lunch and to the keeper drop to 35% opacity while a banner is up, so the caption
+  reads first (`Overlay.draw`).
 - The red hit rim is four soft bands, 12% of the shorter side deep, along the edges of the whole view.
 - As the goose grows the camera backs off by 30% of the growth, so the wider honk stays in view.
 - Camera (`fitView` in `src/game/round.ts`): field of view 50 at a distance of 12.5; 11.8 when the view
@@ -75,7 +114,7 @@ area is scaled down to fit, never cut.
 
 ## Elevation & Depth
 
-One sun with shadows that follow the goose (off at Low quality, which is the kit's setting), one sky
+One sun with shadows that follow the goose (`sun.castShadow` is off when `kit.quality` is `low`; 1024 shadow map at medium, 2048 at high; `park.ts`), one sky
 light, distance fog. All shading is a four-step toon ramp (`src/game/shapes.ts`). Overlay text has a
 thick outline and no shadow.
 
@@ -97,7 +136,8 @@ are round-joined. Arrows are drops: round behind, pointed toward the target.
 | HUD read-outs | `round.ts` `readouts` | Objective (next rank and how many more), meters Feathers and Tax bracket N of 5, counters Sandwiches and Time |
 | `Hint`, `Pointer` | `overlay.ts` | The one beginner's hint; an arrow to something off screen |
 | `Effects.burst`, `Effects.honk` | `effects.ts` | Feathers, crumbs, dust, splashes; rings to the honk's range |
-| `Sound.play`, `honk`, `grab` | `audio.ts` | One cue each; pickups climb in pitch with the streak |
+| `Sound.play`, `honk`, `grab`, `step` | `audio.ts` | One cue each; pickups climb in pitch with the streak; a foot slap (or paddle in the pond) per step |
+| `Picnics.refilled` | `picnics.ts` | Picnics whose basket filled again this frame, announced as MORE LUNCH! within 16 units of the goose |
 | `rankFor` | `tuning.ts` | Rank for a score and the distance to the next |
 
 Reduced motion (`kit.reducedMotion`) removes camera shake, the blink after a hit, the bounce and tilt
@@ -117,76 +157,77 @@ dims every light flash to 40%. Every state also has a word, arrow or readout.
 
 # Validation
 
-Stage 2. Everything below was run on the final source of this stage, after the last change.
+Stage 3. Everything below was run on the final source of this stage, after the last change. The test
+scripts live in `test/scratch/`, which is not shipped.
 
 ## Commands and results
 
 | Check | Result |
 | --- | --- |
-| `npm ci` | Installed. npm skipped esbuild's install script; Vite and the build still ran |
-| `npm run check` (publisher's source reading) | Passed: `src/game is clean (13 files)` |
+| `npm ci` | Installed |
+| `npm run check` (the publisher's source reading) | Passed: `src/game is clean (13 files)` |
 | `npx tsc --noEmit -p .` | Passed, no errors |
-| `npm run build` | Passed: `dist/index.html`, `dist/assets/index-*.css` and `index-*.js` (750 kB, 207 kB gzip), relative URLs |
-| Bot rounds: `round.ts` bundled for Node with a stand-in kit, 48 rounds at four skill levels (`test/scratch/sim.ts`, not shipped) | Passed; below |
-| Browser run on the export, Chromium headless shell 161, software WebGL | Passed with limits: 1280x720 keyboard, 390x844 and 844x390 touch (emulated) |
-| Design probe `taste.mjs` on the export | 15 of 17; `casing` and `tracking` fail in the kit's protected CSS |
+| `npm run build` | Passed: `dist/index.html`, `dist/assets/index-Cx0t5pXG.css`, `dist/assets/index-eqLz--dR.js` (752 kB, 208 kB gzip); URLs are relative (`./assets/...`) |
+| Bot rounds in Node: `round.ts` bundled with esbuild and a stand-in kit (`sim.ts`), with a bot that circles the lawn honking and runs from the keeper | 16 of 16 rounds won, 78 to 99 sandwiches (median 87), all 5 brackets, ranks Chief of Beak Staff and Tax Authority; 4 more with `reducedMotion` on, all won. No runtime errors on any new event path |
+| Full rounds in Chromium (headless shell, software WebGL) on `dist/` | Every input reached the end screen: keyboard 1280x720, touch 390x844 and 844x390 (stick dragged and Honk button held through CDP touch events), controller 1280x720 (emulated `getGamepads`, left stick and A). Results: picnickers taxed 4, 12, 6 and 4; honks 8, 12, 10 and 26. No page errors and no requests outside the page |
+| Draw cost per frame, counted by wrapping WebGL draw calls at 1280x720 | Title 144 draw calls and about 97k triangles; play 83 calls and about 73k triangles |
+| Design probe `taste.mjs --out test/scratch/taste` | 14 of 16 passed. `casing` and `tracking` fail on the kit's protected title-screen CSS |
 
-Bot rounds, sandwiches per round (sorted) and the bracket each round reached:
+The browser bots played blind (random stick, honk on a timer), so all four were netted in bracket 2 and
+ranked Gosling. The run with the keyboard showed the HUD moving from "Honk at a picnic" to "Grab the
+sandwiches", the TAX SEASON! and TAX HIKE! banners, LAST FEATHER!, OI! GOOSE!, WASTED HONK and the end
+screen with its five result lines. Screenshots were viewed at 1280x720, 390x844 and 844x390 on the title,
+during play and on the end screen. Captions, banners and arrows stayed inside the free area. Nothing
+covered the kit's objective, meters, counters, Honk button or pause button, and nothing was cut off.
+The 390-wide first screen shows the game's name, the tagline, the briefing and Play over the goose.
 
-| Bot | Sandwiches | Brackets reached | Survived 45 s |
-| --- | --- | --- | --- |
-| Mostly random (0.3) | 3 to 30, median 9 | 2 to 4 | 0 of 12 |
-| Casual (0.6) | 3 to 18, median 8 | 2 to 3 | 0 of 12 |
-| Good (0.85) | 8 to 100, median 63 | 3 to 5 | 8 of 12 |
-| Greedy, always chases (1.0) | 2 to 48, median 22 | 2 to 5 | 4 of 12 |
+## Frame rate
 
-Every rank from Gosling to Tax Authority came up, and a higher count always gave a higher rank
-(`rankFor` is ordered by count). Before the stage's balance pass the goose kept its starting speed, and
-good bots rarely saw bracket 5; the goose now gets faster as it grows and the keeper's wind-up is 0.58 s.
-The HUD objective was seen to move through "Honk at a picnic", "Grab the sandwiches" and "N more: rank".
-
-The browser run clicked Play (mouse on desktop, tap on the phones), held W A S D, pressed F and Space
-and tapped the kit's Honk button. On desktop the objective went from "Honk at a picnic" to "Grab the
-sandwiches", so the honk registered. The HUD showed the objective, both meters, both counters and
-(touch) the Honk and pause buttons. There were no page errors and no failed requests. The console
-warnings were three's `PCFSoftShadowMap has been removed` (the kit's renderer) and the software
-driver's ReadPixels stall. Screenshots were viewed at the title, at the start and during play: the TAX
-SEASON! banner and its detail line, the chalked GOOSE TAX on the lawn and the GOOSE TAX sign are in
-view, and nothing overlaps the kit's pieces.
+The goal is 30 frames a second at 1280x720 on a mid-range laptop. There is no GPU on this machine, so
+this was not measured on one. Software WebGL ran the title at about 60 fps (17 ms median frame) and play
+at 8 to 14 fps. A CPU profile of 8 s of play spent 17.3 of 17.4 s in native code waiting on the
+software rasteriser; the game's own JavaScript was under 0.1 s. A frame is 83 draw calls and about 73k
+triangles, which an integrated GPU draws far inside 33 ms. Low quality turns off shadows, thins the
+far tree ring from 46 to 26 and caps particles at 90 (220 otherwise).
 
 ## Interface review (Better Interface)
 
 | Domain | Coverage |
 | --- | --- |
-| Accessibility | Checked: keyboard and touch paths in the browser; reduced-motion branches in source (shake, rim, wobble, banner pop, dimmed flashes). Not run: screen reader, physical device, native 200% zoom, controller in this stage |
-| Layout | Checked: 1280x720, 390x844, 844x390 in play; the probe at 320, 390 and 1440. Banner and shouts placed from `layout().free` |
-| Writing | Checked: captions are two or three words; the objective names the next rank and the count; meter label names the bracket |
-| Typography | Checked: overlay has four sizes (16, 24, 44, 72), one face and weight; long lines scale to fit |
-| Colors | Checked: banner tones keep the stage 1 roles (accent for go, danger for get away). New sky colours not measured against the kit's labels at bracket 5 |
-| UI | Checked: every honk, grab, hit, landing and bracket has motion (rings, squash, burst, wobble) and light (`Effects.flash`) |
+| Accessibility | Checked: keyboard, touch and controller paths in the browser; reduced motion in source and in 4 bot rounds (no shake, rim, blink, wobble, pop or tilt; flashes at 40%). Kit owns focus and buttons. Not run: screen reader, physical devices, native 200% zoom |
+| Layout | Checked: 1280x720, 390x844, 844x390 in play; the probe at 320, 390 and 1440. All overlay text is clamped to `layout().free` with a 10 px margin; banner arrows dim |
+| Writing | Checked: captions are one to four words, the device hint names the input ("Tap the Honk button", "Click or press Space", "Right trigger or A"), one voice throughout |
+| Typography | Checked: one face at weight 900, five sizes in use (16, 24, 35, 44, 72), long lines scale to fit, never cut |
+| Colors | Checked: accent for go, danger for get away, ink for the rest, each outlined in the surface green so it reads on grass, path, pond and sky. Contrast of overlay text over the 3D scene was not measured (the probe skips canvas) |
+| UI | Checked: every event has motion, sound, light and caption (the event table above) |
 
 Found and fixed in this stage:
 
-- Medium, writing, `src/game/round.ts` `readouts`: the second meter read "Bracket 1: next hike", which
-  made you guess what fills it. It now reads "Tax bracket 1 of 5" (rechecked in the browser HUD text).
-- Medium, accessibility, `src/game/round.ts` `flash`: light flashes ignored the reduced-motion setting.
-  They now drop to 40% with it on, and the red rim is not drawn.
-- Medium, layout/feel, `src/game/round.ts` `steer`: the bigger goose kept its starting speed, so most bot
-  rounds ended before the later brackets. It now moves faster as it grows.
-- Medium, share, `index.html`: no description, favicon, og:title or og:image. Added inline (data-URL SVG,
-  no image files); the probe's `share` check now passes.
+- Medium, UI, `src/game/round.ts` `honk`: a honk that reached nobody made only a quiet thud. It now
+  gets a caption (NOBODY HEARD and three more, in turn).
+- Medium, UI, `round.ts` `update`: the keeper's wind-up, the pond and basket refills had no caption, and
+  the pond had no sound. They now have SWING! with a red light and a trombone slide, SPLOSH!/DRIP DRIP
+  with a splash, and MORE LUNCH! with a ping and crumbs.
+- Medium, sound, `src/game/audio.ts`: silence under the title and end screens apart from birds, and no
+  sound for walking. Added the three-layer park bed and a foot slap per step.
+- Medium, layout, `src/game/overlay.ts` `draw`: the keeper's arrow was drawn under the TAX SEASON!
+  banner at 844x390. Arrows now drop to 35% while a banner is up (rechecked on the 844x390 screenshot).
+- Low, docs/performance, `src/game/park.ts`: the stage 2 notes said shadows were off at Low quality, but
+  `castShadow` was always on. It is now off at Low.
+- Low, feel, `round.ts`: the last five seconds had one caption. Added a siren on LAST CALL! and the
+  numbers 4 to 1 above the goose; a grab streak of 5, 10, 15... is called out.
 
 ## Limitations
 
 - The probe's `casing` and `tracking` failures are the kit's capitalised, letter-spaced title screen in
   `src/platform/shell.css`, which is protected. They stand.
-- `index.html` is outside `src/game`. The publisher builds with its own copy, so the share tags added
-  here are only in this repository's `dist/`. The kit sets the page title to "Goose Tax" at start.
-- Software WebGL here gave about one frame a second. 50 s of wall time was about 2 s of play, so the
-  browser run covers the start of a round only. Later brackets, the end screen and Play again were
-  checked in the Node bot rounds, not on screen. Brackets 2 to 5 (banners, picnic drop, goose growth,
-  sunset) have no screenshot.
-- To run Chromium, its missing system libraries and fonts were unpacked into `/tmp`, outside the
-  repository. Nothing about this is in the build.
-- Sound was generated without errors, but nobody listened to it. Firefox, Safari and real phones were
-  not tested.
+- `index.html` is outside `src/game`. The publisher builds with its own copy, so the share tags are only
+  in this repository's `dist/`.
+- 30 fps on real hardware is argued from draw counts above, not measured.
+- A Honk tap shorter than one frame is lost, because the kit samples touch buttons once per frame
+  (`src/platform/kit/input.ts`, protected). At real frame rates a tap spans several frames. In the
+  software browser a tap was held for 300 ms to register.
+- Sound was generated without errors in the browser and in Node, but nobody listened to it. Firefox,
+  Safari, real phones and real controllers were not tested; the controller was emulated.
+- The browser's fonts here are not the system UI fonts a player will see, so text widths on screen
+  differ slightly; the overlay measures each line and scales it to fit.
